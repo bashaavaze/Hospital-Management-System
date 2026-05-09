@@ -1,0 +1,81 @@
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+
+const userSchema = new mongoose.Schema(
+    {
+        name: {
+            type: String,
+            required: [true, 'Please add a name'],
+        },
+        email: {
+            type: String,
+            required: [true, 'Please add an email'],
+            unique: true,
+            match: [
+                /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/,
+                'Please add a valid email',
+            ],
+        },
+        password: {
+            type: String,
+            required: [true, 'Please add a password'],
+            minlength: 6,
+            select: false,
+        },
+        role: {
+            type: String,
+            enum: ['patient', 'doctor', 'admin'],
+            default: 'patient',
+        },
+        phone: {
+            type: String,
+            required: [true, 'Please add a phone number'],
+        },
+        gender: {
+            type: String,
+            enum: ['Male', 'Female', 'Other'],
+        },
+        dateOfBirth: {
+            type: Date,
+        },
+        address: {
+            type: String,
+        },
+        // Doctor Specific Fields
+        specialization: {
+            type: String,
+        },
+        experience: {
+            type: Number,
+        },
+        consultationFee: {
+            type: Number,
+        },
+        isApproved: {
+            type: Boolean,
+            default: false, // Admins must approve doctors before they appear in the system
+        },
+    },
+    {
+        timestamps: true,
+    }
+);
+
+// Encrypt password using bcrypt
+userSchema.pre('save', async function (next) {
+    if (!this.isModified('password')) {
+        next();
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+});
+
+// Match user entered password to hashed password in database
+userSchema.methods.matchPassword = async function (enteredPassword) {
+    return await bcrypt.compare(enteredPassword, this.password);
+};
+
+const User = mongoose.model('User', userSchema);
+
+module.exports = User;
